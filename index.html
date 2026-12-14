@@ -930,6 +930,46 @@ const SET_ICON = {
   data:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v14c0 1.7 3.6 3 8 3s8-1.3 8-3V5"/><path d="M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3"/></svg>',
 };
 function toggleRow(id, on, title, note){ return `<div class="setrow"><div class="tx"><b>${title}</b>${note ? `<small>${note}</small>` : ""}</div><button class="toggle ${on ? "on" : ""}" id="${id}" aria-label="${title}"></button></div>`; }
+/* text summary of the learning record, for pasting into an AI to find weak points */
+function exportWeak(){
+  const pct = (ok, n) => n ? Math.round(ok / n * 100) + "%" : "-";
+  const tally = () => ({items:0, n:0, ok:0, miss:0, now:0});
+  const add = (o, r) => { o.items++; o.n += r.n || 0; o.ok += r.ok || 0; if (r.miss) o.miss++; if (r.last && r.last !== "ok") o.now++; };
+  const byField = {}, byTerm = {}, all = tally(), cfAll = tally(), byGroup = {};
+  Object.entries(ST.rec).forEach(([k, r]) => {
+    const x = BYKEY[k]; if (!x || !r || !r.n) return;
+    if (x.kind === "tf") {
+      const f = x.card.field || "その他", tk = x.card.id;
+      add(all, r); add(byField[f] = byField[f] || tally(), r);
+      const t = byTerm[tk] = byTerm[tk] || Object.assign(tally(), {field: f, term: x.card.term, level: x.card.level, wrongs: []});
+      add(t, r);
+      if (r.last && r.last !== "ok") t.wrongs.push(x.v.segments.join("") + (x.v.wrong >= 0 ? `（正：${x.v.fix || ""}）` : "（この文は正しい）"));
+    } else {
+      const g = byGroup[x.g.id] = byGroup[x.g.id] || Object.assign(tally(), {title: x.g.title, field: x.g.field});
+      add(cfAll, r); add(g, r);
+    }
+  });
+  const L = [];
+  L.push(`化学基礎 正誤ドリル 学習記録（${today()} 書き出し）`);
+  L.push(`正誤問題：${all.items}問を解答（のべ${all.n}回、正答率${pct(all.ok, all.n)}）／一度でも間違えた問題 ${all.miss}問／直近で不正解 ${all.now}問`);
+  if (cfAll.items) L.push(`まぎらわしい語句4択：${cfAll.items}問（のべ${cfAll.n}回、正答率${pct(cfAll.ok, cfAll.n)}）`);
+  L.push(`連続学習：${ST.streak.days || 0}日（最終 ${ST.streak.last || "-"}）`, "");
+  L.push("■ 分野別（正答率の低い順）");
+  const tf = TF.reduce((m, x) => (m[x.card.field] = (m[x.card.field] || 0) + 1, m), {});
+  Object.entries(byField).sort((a, b) => a[1].ok / a[1].n - b[1].ok / b[1].n).forEach(([f, o]) =>
+    L.push(`- ${f}${AREA_OF[f] ? `（${AREA_OF[f].name}）` : ""}：${o.items}/${tf[f] || 0}問解答・正答率${pct(o.ok, o.n)}・間違えた問題${o.miss}・直近不正解${o.now}`));
+  const untouched = Object.keys(tf).filter(f => !byField[f]);
+  if (untouched.length) L.push(`- 未着手：${untouched.join("、")}`);
+  L.push("", "■ 苦手な語句（正答率の低い順・上位40）");
+  Object.values(byTerm).filter(t => t.miss).sort((a, b) => a.ok / a.n - b.ok / b.n || b.now - a.now).slice(0, 40).forEach(t => {
+    L.push(`- [${t.field}] ${t.term}（頻出度${t.level || "-"}）：のべ${t.n}回中${t.ok}回正解・正答率${pct(t.ok, t.n)}`);
+    t.wrongs.slice(0, 3).forEach(w => L.push(`    直近で×：${w}`));
+  });
+  const gs = Object.values(byGroup).filter(g => g.miss);
+  if (gs.length) { L.push("", "■ まぎらわしい語句4択で間違えたもの");
+    gs.sort((a, b) => a.ok / a.n - b.ok / b.n).forEach(g => L.push(`- [${g.field}] ${g.title}：のべ${g.n}回中${g.ok}回正解・正答率${pct(g.ok, g.n)}`)); }
+  return L.join("\n");
+}
 function viewSettings(page){
   if (page !== undefined) SET_PAGE = page || "";
   const S = S_(), user = Sync.user, P = SET_PAGE;
@@ -943,7 +983,7 @@ function viewSettings(page){
       ["ans", "解答・解説", `場所当て${S.locate ? "あり" : "なし"}・自動で次へ${S.autoNext ? "オン" : "オフ"}・図解${L("diagram", S.diagram)}`],
       ["srs", "復習", S.srs ? `${S.target === "wrong" ? "間違えた問題だけ" : "正解した問題も"}・1回${S.cap ? S.cap + "問" : "上限なし"}` : "オフ"],
       ["disp", "表示", `テーマ：${L("theme", S.theme)}・文字：${L("fontSize", S.fontSize)}`],
-      ["data", "データ", "リセット"],
+      ["data", "データ", "苦手分析用に書き出す・リセット"],
     ];
     html = `<h1 style="font-size:22px">設定</h1>
       <div class="card setlist" style="padding:2px 14px">${rows.map(([k, t, sub]) => `<button class="setlink" data-sp="${k}"><span class="ic">${SET_ICON[k]}</span><span class="tx"><b>${t}</b><small>${esc(sub)}</small></span><span class="go">›</span></button>`).join("")}</div>`;
@@ -1004,6 +1044,12 @@ function viewSettings(page){
       </div>`;
   } else if (P === "data") {
     html = head("データ") + `<div class="card sect">
+      <div class="tx"><b>苦手分析用に記録を書き出す</b><small class="muted" style="display:block;font-size:12.5px">分野・語句ごとの正答率をテキストにまとめます。コピーしてClaudeなどに貼れば、苦手の洗い出しに使えます</small></div>
+      <button class="btn soft" id="expCopy" style="min-height:42px">記録をコピー</button>
+      <textarea id="expText" readonly hidden style="width:100%;min-height:180px;font:13px/1.5 ui-monospace,monospace;border-radius:10px;padding:10px;border:1px solid var(--line, #ccc);background:transparent;color:inherit"></textarea>
+      <span id="expMsg" class="muted" style="font-size:12.5px"></span>
+    </div>
+    <div class="card sect">
       <div class="confirm">${RESET_ARMED === "sched" ? `<span style="color:var(--ng);font-size:13.5px;flex:1">復習の予定だけを消します（正答数などの記録は残ります）。</span><button class="btn ghost" data-r="cancel" style="min-height:40px">やめる</button><button class="btn" data-r="sched" style="background:var(--ng);min-height:40px">消去する</button>`
         : `<button class="btn ghost" data-r="armSched" style="min-height:42px">復習の予定だけリセット</button>`}</div>
       <div class="confirm">${RESET_ARMED === "all" ? `<span style="color:var(--ng);font-size:13.5px;flex:1">学習記録をすべて消します。元に戻せません。</span><button class="btn ghost" data-r="cancel" style="min-height:40px">やめる</button><button class="btn" data-r="all" style="background:var(--ng);min-height:40px">消去する</button>`
@@ -1017,6 +1063,10 @@ function viewSettings(page){
   const tog = (id, k) => { const el = $("#" + id); if (el) el.onclick = () => set(k, !S_()[k]); };
   document.querySelectorAll("[data-sp]").forEach(b => b.onclick = () => viewSettings(b.dataset.sp));
   if ($("#setBack")) $("#setBack").onclick = () => { RESET_ARMED = ""; viewSettings(""); };
+  if ($("#expCopy")) $("#expCopy").onclick = async () => { const t = exportWeak(), ta = $("#expText"), m = $("#expMsg");
+    ta.value = t; ta.hidden = false;
+    try { await navigator.clipboard.writeText(t); m.textContent = "コピーしました。そのまま貼り付けてください"; }
+    catch(e) { ta.focus(); ta.select(); m.textContent = "自動でコピーできませんでした。上の枠の文字を選んでコピーしてください"; } };
   if ($("#logout")) $("#logout").onclick = async () => { await Sync.logout(); viewSettings(); };
   if ($("#syncNow")) $("#syncNow").onclick = async () => { $("#syncNow").textContent = "同期中…"; await Sync.pull(); viewSettings(); };
   if ($("#authForm")) {
