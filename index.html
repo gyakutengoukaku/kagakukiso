@@ -418,7 +418,7 @@ svg text{font-family:var(--font-body)}
 <script>
 "use strict";
 /* ================= data ================= */
-const DATA_V = "6eb4b7378d";
+const DATA_V = "6eb4b7378d"; const TOSHIN_V = "1";
 let CARDS = [], GROUPS = [];
 /* answer-side content (explanations, alts, detail, diagrams) lives in app/ans/NNN.json (64 shards) and is fetched
    when a question appears, so data.js stays small; merged into the card objects once loaded */
@@ -636,7 +636,7 @@ function viewStudy(){
       <div class="rows" id="rows">${rows}</div>
     </div>
     <div class="sect"><span class="eyebrow">出し方</span>
-      <div class="seg" id="modeSeg">${[["mix","おまかせ"],["new","未学習"],["weak","苦手"],["freq","頻出"]].map(([k,l])=>`<button data-k="${k}" class="${P.mode===k?"on":""}">${l}</button>`).join("")}</div></div>
+      <div class="seg" id="modeSeg">${[["mix","おまかせ"],["new","未学習"],["weak","苦手"],["freq","頻出"],["toshin","東進の誤答"]].map(([k,l])=>`<button data-k="${k}" class="${P.mode===k?"on":""}">${l}</button>`).join("")}</div></div>
     <div class="sect"><span class="eyebrow">問題数</span>
       <div class="seg" id="nSeg">${[10,20,40,80].map(n=>`<button data-k="${n}" class="${P.n===n?"on":""}">${n}問</button>`).join("")}</div></div>
     <div class="card"><button class="quick" id="toSearch"><span class="ic"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg></span><span class="tx"><b>語句から探して解く</b><span>検索タブで調べて、そのまま演習</span></span><span class="go">›</span></button></div>
@@ -657,6 +657,7 @@ function studyPool(){
   const P = ST.pref; const area = P.area || "all";
   const scope = area === "all" ? AREAS.flatMap(a=>a.fields) : AREAS.find(a=>a.k===area).fields;
   const sel = P.fields.filter(f => scope.includes(f)); const fields = sel.length ? sel : scope;
+  if (P.mode === "toshin") return TF.filter(x => x.card.toshin);
   let it = TF.filter(x => fields.includes(x.card.field));
   if (P.mode === "new") it = it.filter(x => !rec(x.key));
   if (P.mode === "weak") it = it.filter(x => { const r = rec(x.key); return r && (r.last !== "ok" || r.ok/r.n < .7); });
@@ -1381,7 +1382,7 @@ const DIAG = {
 
 
 /* ================= boot ================= */
-function loadData(){ return new Promise((res, rej) => { if (window.QUESTIONS) return res(); const sc = document.createElement("script"); sc.src = "data.js?v=" + DATA_V; sc.async = true; sc.onload = res; sc.onerror = rej; document.head.appendChild(sc); }); }
+function loadData(){ return new Promise((res, rej) => { if (window.QUESTIONS) return res(); const sc = document.createElement("script"); sc.src = "data.js?v=" + DATA_V; sc.async = true; sc.onload = () => { const t = document.createElement("script"); t.src = "toshin.js?v=" + TOSHIN_V; t.async = true; t.onload = res; t.onerror = res; document.head.appendChild(t); }; sc.onerror = rej; document.head.appendChild(sc); }); }
 function hideSplash(){ const sp = $("#splash"); if (!sp) return; sp.classList.add("out"); setTimeout(() => sp.remove(), 300); }
 (async function boot(){
   load(); applyTheme();
