@@ -135,6 +135,12 @@ main{flex:1;padding:4px max(16px,env(safe-area-inset-right)) calc(96px + env(saf
 .chip.hot{background:var(--warn-soft);color:var(--warn)}
 .term{font-family:var(--font-head);font-weight:900;font-size:26px;line-height:1.3;margin-top:4px}
 .stmt{font-size:18px;line-height:2.05;margin-top:10px}
+.refbox{margin-top:10px;padding:8px 12px;border:1px solid var(--line);border-radius:12px;background:var(--surface2);font-size:13px;line-height:1.7}
+.refh{font-size:11.5px;font-weight:700;color:var(--sub)}
+.refv{display:flex;flex-wrap:wrap;gap:2px 14px;align-items:baseline}
+.refv b{font-size:11.5px;color:var(--sub);margin-right:-4px}
+.refv span{font-variant-numeric:tabular-nums;white-space:nowrap}
+.refmm{margin-top:4px;padding-top:4px;border-top:1px dashed var(--line)}
 .s{border-radius:5px;padding:2px 1px;transition:background .15s}
 .picking .s{cursor:pointer;background:var(--warn-soft);box-shadow:inset 0 -2px 0 var(--warn);margin:0 1px}
 .s.picked{background:var(--accent-soft)!important;box-shadow:inset 0 -2px 0 var(--accent)!important}
@@ -506,7 +512,7 @@ const CYCLES = {
   w: { short:[1,2,4,7,14], std:[1,3,7,14,30], long:[1,4,10,30,60] },
   o: { short:[3,7,14,30], std:[7,14,30,60], long:[14,30,60,120] },
 };
-const SET_DEFAULT = {srs:true, target:"all", wIv:"std", wCustom:[1,3,7,14,30], oIv:"std", oCustom:[7,14,30,60], graduate:false, high:false, skipOk:true, qn:10, ratio:"any", freqW:"normal", noRepeat:true, cfChoices:4, locate:true, autoNext:false, diagram:"open", kwLinks:true, fontSize:"m", cap:50, wrong:"reset", wrongWhen:"tomorrow", part:"wrong", mix:0, order:"weak", kinds:{tf:true, cf:true}, theme:"auto"};
+const SET_DEFAULT = {srs:true, target:"all", wIv:"std", wCustom:[1,3,7,14,30], oIv:"std", oCustom:[7,14,30,60], graduate:false, high:false, skipOk:true, qn:10, ratio:"any", freqW:"normal", noRepeat:true, cfChoices:4, locate:true, refVals:true, autoNext:false, diagram:"open", kwLinks:true, fontSize:"m", cap:50, wrong:"reset", wrongWhen:"tomorrow", part:"wrong", mix:0, order:"weak", kinds:{tf:true, cf:true}, theme:"auto"};
 function S_(){ return Object.assign({}, SET_DEFAULT, ST.set, {kinds: Object.assign({}, SET_DEFAULT.kinds, ST.set.kinds || {})}); }
 function cycle(w){ const S = S_(), k = w ? "w" : "o", mode = S[k + "Iv"];
   if (mode === "custom") { const c = (S[k + "Custom"] || []).map(n => Math.max(0, Math.min(365, Math.round(+n || 0)))); return c.length ? c : CYCLES[k].std; }
@@ -974,6 +980,7 @@ function viewSettings(page){
   } else if (P === "ans") {
     html = head("解答・解説") + `<div class="card sect" style="gap:16px">
         ${toggleRow("tLocate", S.locate, "誤りの場所までタップして答える", "オフにすると、×を押すだけで答えになります（場所は問いません）")}
+        ${toggleRow("tRef", S.refVals, "計算問題で原子量などを問題文の上に出す", "共通テストの「必要があれば次の値を使うこと」のように、その文で使う原子量・アボガドロ定数・22.4 L/mol を先に表示します。答えたあとは文中の物質の式量も出します")}
         ${toggleRow("tAuto", S.autoNext, "正解したら自動で次の問題へ", "正解のときは約1.4秒後に次へ進みます。間違えたときは止まります")}
         ${setItem("解説の図解", "", segHTML("dgSeg", S.diagram, [["open","常に表示"],["fold","たたんでおく"]]))}
         ${toggleRow("tKw", S.kwLinks, "語句をタップして解説を開く（点線）", "オフにすると、解説の中の点線リンクを表示しません")}
@@ -1026,7 +1033,7 @@ function viewSettings(page){
     $("#authForm").onsubmit = e => { e.preventDefault(); run("login"); };
     $("#doSignup").onclick = () => run("signup");
   }
-  tog("tHigh", "high"); tog("tSkipOk", "skipOk"); tog("tNoRep", "noRepeat"); tog("tLocate", "locate"); tog("tAuto", "autoNext"); tog("tKw", "kwLinks"); tog("tSrs", "srs"); tog("tGrad", "graduate");
+  tog("tHigh", "high"); tog("tSkipOk", "skipOk"); tog("tNoRep", "noRepeat"); tog("tLocate", "locate"); tog("tRef", "refVals"); tog("tAuto", "autoNext"); tog("tKw", "kwLinks"); tog("tSrs", "srs"); tog("tGrad", "graduate");
   seg("qnSeg", "qn", true); seg("ratioSeg", "ratio"); seg("freqSeg", "freqW"); seg("cfnSeg", "cfChoices", true); seg("dgSeg", "diagram"); seg("themeSeg", "theme"); seg("fsSeg", "fontSize");
   seg("tgSeg", "target"); seg("wIvSeg", "wIv"); seg("oIvSeg", "oIv"); seg("wrongSeg", "wrong"); seg("wwSeg", "wrongWhen"); seg("partSeg", "part"); seg("capSeg", "cap", true); seg("ordSeg", "order"); seg("mixSeg", "mix", true);
   if ($("#tKtf")) $("#tKtf").onclick = () => set("kinds", Object.assign({}, S.kinds, {tf: S.kinds.tf === false}));
@@ -1035,7 +1042,7 @@ function viewSettings(page){
   document.querySelectorAll("[data-ci]").forEach(inp => inp.onchange = () => { const k = inp.dataset.cy, c = cur(k); c[+inp.dataset.ci] = Math.max(0, Math.min(365, Math.round(+inp.value || 0))); set(k + "Custom", c); });
   document.querySelectorAll("[data-cadd]").forEach(b => b.onclick = () => { const k = b.dataset.cadd, c = cur(k); c.push(Math.min(365, (c[c.length-1] || 30) * 2)); set(k + "Custom", c); });
   document.querySelectorAll("[data-cdel]").forEach(b => b.onclick = () => { const k = b.dataset.cdel; set(k + "Custom", cur(k).slice(0, -1)); });
-  if ($("#setDefault")) $("#setDefault").onclick = () => { const keep = {}; ["high","skipOk","qn","ratio","freqW","noRepeat","cfChoices","locate","autoNext","diagram","kwLinks","fontSize","theme"].forEach(k => keep[k] = S[k]); ST.set = Object.assign({}, SET_DEFAULT, keep); save(); viewSettings(); };
+  if ($("#setDefault")) $("#setDefault").onclick = () => { const keep = {}; ["high","skipOk","qn","ratio","freqW","noRepeat","cfChoices","locate","refVals","autoNext","diagram","kwLinks","fontSize","theme"].forEach(k => keep[k] = S[k]); ST.set = Object.assign({}, SET_DEFAULT, keep); save(); viewSettings(); };
   if ($("#allDefault")) $("#allDefault").onclick = () => { ST.set = Object.assign({}, SET_DEFAULT); save(); applyTheme(); viewSettings(); };
   document.querySelectorAll("[data-r]").forEach(b => b.onclick = () => { const r = b.dataset.r;
     if (r === "armSched") RESET_ARMED = "sched"; else if (r === "armAll") RESET_ARMED = "all"; else if (r === "cancel") RESET_ARMED = "";
@@ -1058,13 +1065,80 @@ function start(items, title, review){
 function qtop(){ return `<div class="qtop"><button class="xbtn" id="quit" aria-label="終了">×</button><div class="pbar"><i style="width:${Q.pos/Q.queue.length*100}%"></i></div><span class="qcount">${Q.pos+1}/${Q.queue.length}</span></div>`; }
 function renderQ(){ window.scrollTo({top:0}); const x = Q.queue[Q.pos]; if (x.kind === "tf") loadAns(x.card); const nx = Q.queue[Q.pos + 1]; if (nx && nx.kind === "tf") setTimeout(() => loadAns(nx.card), 400); (x.kind === "tf" ? renderTF : renderCF)(x); $("#quit").onclick = finish; }
 function stmtHTML(v, o={}){ return v.segments.map((s,i)=>`<span class="s ${o.reveal && i===v.wrong?"wrong":""} ${o.picked===i?"picked":""}" data-i="${i}">${esc(s)}</span>`).join(""); }
+/* ===== 計算問題の「必要なら使う値」（共通テストの原子量欄のように問題文の上に出す） ===== */
+const AW = {H:"1.0",He:"4.0",Li:"6.9",Be:"9.0",B:"11",C:"12",N:"14",O:"16",F:"19",Ne:"20",Na:"23",Mg:"24",Al:"27",Si:"28",P:"31",S:"32",Cl:"35.5",Ar:"40",K:"39",Ca:"40",Cr:"52",Mn:"55",Fe:"56",Co:"59",Ni:"59",Cu:"63.5",Zn:"65",Br:"80",Ag:"108",Sn:"119",I:"127",Ba:"137",Pt:"195",Au:"197",Hg:"201",Pb:"207"};
+const AW_ORDER = "H He Li Be B C N O F Ne Na Mg Al Si P S Cl Ar K Ca Cr Mn Fe Co Ni Cu Zn Br Ag Sn I Ba Pt Au Hg Pb".split(" ");
+/* 値そのものを問う問題では、表示すると答えになるので出さない */
+const REF_OFF = new Set(["mol-atomicweight-values-1","mol-atomicweight-1","atom-atomicweight-1","mol-avogadro-number-1","mol-molarvolume-1","mol-conversion-1","mol-atomicweight-history-1","mol-si-units-1","mol-sigfig-1"]);
+const REF_FIELDS = new Set(["物質量・濃度","化学反応式・量的関係","中和反応と塩","中和滴定・指示薬・器具","水素イオン濃度とpH","酸と塩基","酸化剤と還元剤","電池・電気分解","実験操作・安全"]);
+const REF_WORDS = [["水酸化ナトリウム","Na O H"],["塩化ナトリウム","Na Cl"],["炭酸カルシウム","Ca C O"],["二酸化炭素","C O"],["過酸化水素","H O"],["アンモニア","N H"],["メタノール","C H O"],["エタノール","C H O"],["プロパン","C H"],["メタン","C H"],["酢酸","C H O"],["シュウ酸","C H O"],["硫酸","H S O"],["塩酸","H Cl"],["硝酸","H N O"],["黒鉛","C"],["ダイヤモンド","C"],["アルミニウム","Al"],["マグネシウム","Mg"],["ナトリウム","Na"],["カルシウム","Ca"],["亜鉛","Zn"],["水素","H"],["酸素","O"],["窒素","N"],["水","H O"]];
+const SUB = "₀₁₂₃₄₅₆₇₈₉";
+/* 文中の化学式（CH₄, (COOH)₂·2H₂O, SO₄²⁻ など）を拾う。単位や略語（SI, IUPAC, C/mol, pH）は除く */
+function chemFormulas(t){
+  const out = [];
+  t.replace(/[A-Z(][A-Za-z₀-₉ₙ()·⁺⁻⁰¹²³⁴⁵⁶⁷⁸⁹0-9]*/g, (m, at) => {
+    if (/^(SI|IUPAC|SHE)$/.test(m) || t[at + m.length] === "/" || t[at - 1] === "/" || /[a-z]/.test(t[at - 1] || "")) return m;
+    let body = m.replace(/[⁺⁻⁰¹²³⁴⁵⁶⁷⁸⁹]+$/, "");
+    while (body.startsWith("(") && (body.match(/\(/g) || []).length > (body.match(/\)/g) || []).length) body = body.slice(1);
+    while (body.endsWith(")") && (body.match(/\)/g) || []).length > (body.match(/\(/g) || []).length) body = body.slice(0, -1);
+    const syms = body.match(/[A-Z][a-z]?/g) || [];
+    if (!syms.length || syms.some(s => !AW[s])) return m;
+    if (/[a-z]/.test(body.replace(/[A-Z][a-z]?/g, ""))) return m;        // 余った小文字（N·m など）は式ではない
+    if (/^[A-Z][a-z]?$/.test(body) && body.length === 1) return m;          // H・C・O の1文字だけは変数や記号のことが多い
+    out.push(body);
+    return m;
+  });
+  return out;
+}
+/* 化学式から式量（ₙ を含むもの・係数のずれは null） */
+function formulaMass(f){
+  const parts = f.split("·"); let tot = 0;
+  for (let p of parts) {
+    let k = 1; const km = p.match(/^(\d+)/); if (km) { k = +km[1]; p = p.slice(km[1].length); }
+    if (/ₙ/.test(p)) return null;
+    const st = [0]; let i = 0; const num = () => { let s = ""; while (i < p.length && (SUB.includes(p[i]) || /\d/.test(p[i]))) { s += SUB.includes(p[i]) ? SUB.indexOf(p[i]) : p[i]; i++; } return s ? +s : 1; };
+    while (i < p.length) {
+      const ch = p[i];
+      if (ch === "(") { st.push(0); i++; }
+      else if (ch === ")") { i++; const n = num(), v = st.pop(); st[st.length - 1] += v * n; }
+      else if (/[A-Z]/.test(ch)) { let s = ch; i++; if (i < p.length && /[a-z]/.test(p[i])) s += p[i++]; if (!AW[s]) return null; st[st.length - 1] += parseFloat(AW[s]) * num(); }
+      else return null;
+    }
+    if (st.length !== 1) return null; tot += k * st[0];
+  }
+  return Math.round(tot * 10) / 10;
+}
+function refInfo(c, v){
+  if (!S_().refVals || REF_OFF.has(c.id) || !REF_FIELDS.has(c.field)) return null;
+  const t = v.segments.join("");
+  if (!/\d\s*(g|mol|L|mL|kg)(?![a-zA-Z])|分子量|式量|モル質量|原子量/.test(t)) return null;
+  const fs = chemFormulas(t), els = new Set();
+  fs.forEach(f => (f.match(/[A-Z][a-z]?/g) || []).forEach(s => els.add(s)));
+  let rest = t; REF_WORDS.forEach(([w, e]) => { if (rest.includes(w)) { e.split(" ").forEach(s => els.add(s)); rest = rest.split(w).join(""); } });
+  const consts = [], qty = /\d\s*(g|kg|L|mL|mol)(?![a-zA-Z])/.test(t);
+  if (qty && /×10[⁰¹²³⁴-⁹]+\s*個|アボガドロ数個|粒子の数|原子の数|分子の数|イオンの数|個数/.test(t)) consts.push("アボガドロ定数 6.0×10²³ /mol");
+  if (/\d\s*L(?![a-zA-Z/])/.test(t.replace(/mL/g, "")) && /気体|標準状態|0℃|1\.013|(?<![A-Za-z₀-₉])(H₂|O₂|N₂|CO₂|CH₄|NH₃|Cl₂|He|Ar|C₃H₈)(?![A-Za-z₀-₉])/.test(t)) consts.push("気体のモル体積 22.4 L/mol（0℃, 1.013×10⁵ Pa）");
+  if (!/\d\s*k?g(?![a-zA-Z])|分子量|式量|モル質量|原子量|質量/.test(t)) els.clear();   // 質量が出てこない問題に原子量はいらない
+  const aw = AW_ORDER.filter(s => els.has(s)).map(s => [s, AW[s]]);
+  if (!aw.length && !consts.length) return null;
+  const seen = new Set(), mm = [];
+  fs.forEach(f => { if (seen.has(f) || !/[A-Z].*[A-Z0-9₀-₉]|[₀-₉]/.test(f)) return; seen.add(f); const m = formulaMass(f); if (m) mm.push([f, m]); });
+  return {aw, consts, mm};
+}
+function refHTML(c, v, reveal){
+  const r = refInfo(c, v); if (!r) return "";
+  const aw = r.aw.length ? `<div class="refv"><b>原子量</b>${r.aw.map(([s, w]) => `<span>${s} ${w}</span>`).join("")}</div>` : "";
+  const cs = r.consts.map(x => `<div class="refv"><span>${esc(x)}</span></div>`).join("");
+  const mm = reveal && r.mm.length ? `<div class="refv refmm"><b>この文の式量・分子量</b>${r.mm.map(([f, m]) => `<span>${esc(f)} ${m}</span>`).join("")}</div>` : "";
+  return `<div class="refbox" id="refbox"><div class="refh">必要があれば、次の値を使うこと</div>${aw}${cs}${mm}</div>`;
+}
 function renderTF(x){
   const c = x.card, v = x.v, a = AREA_OF[c.field] || AREAS[0];
   $("#app").innerHTML = `${qtop()}
     <div class="card">
       <div class="chips"><span class="chip ac" style="--ac:${a.ac}">${esc(c.field)}</span>${c.level?`<span class="chip ${c.level==="S"||c.level==="A"?"hot":""}">頻出度 ${c.level}${c.frequency?`・${c.frequency}回`:""}</span>`:""}${S_().high ? `<span class="chip" style="background:var(--accent-soft);color:var(--accent)">ハイレベル</span>` : ""}${x._rv?`<span class="chip hot">復習を差し込み</span>`:rec(x.key)&&rec(x.key).last!=="ok"?`<span class="chip">復習</span>`:""}</div>
       ${cardHidesTerm(c) ? `<div class="vp" style="margin-top:6px">テーマ</div><div class="term" id="qterm">${esc(c.theme || c.field)}</div>` : `<div class="term">${esc(c.term)}</div>`}
-      <div class="stmt" id="stmt">${stmtHTML(v)}</div>
+      ${refHTML(c, v)}<div class="stmt" id="stmt">${stmtHTML(v)}</div>
     </div>
     <div id="act" class="ox"><button class="o" id="bo">○<small>正しい</small></button><button class="x" id="bx">×<small>誤り</small></button></div>
     <div id="res" class="res"></div>`;
@@ -1137,6 +1211,7 @@ function revealTF(sel, result, fq){
   const recRes = result === "fixng" ? "part" : result;
   record(x.key, recRes); Q.results[Q.pos] = recRes;
   const st = $("#stmt"); st.classList.remove("picking"); st.onclick = null; st.innerHTML = stmtHTML(v, {reveal:true, picked: sel >= 0 ? sel : undefined});
+  const rb = $("#refbox"); if (rb) rb.outerHTML = refHTML(c, v, true);
   $("#act").remove();
   const msg = result==="ok" ? (fq ? "正解（訂正まで完璧）" : "正解") : result==="fixng" ? "場所は正解。でも訂正が違います" : result==="part" ? "×は正解。誤りの場所が違います" : "不正解";
   const fqHTML = fq ? `<div class="opts">${fq.opts.map(o => `<div class="opt done ${o === v.fix ? "right" : o === fq.pick ? "bad" : ""}" style="cursor:default">${esc(o)}${o === v.fix ? `<small>正しい訂正</small>` : o === fq.pick ? `<small>あなたの答え</small>` : ""}</div>`).join("")}</div>` : "";
