@@ -134,9 +134,15 @@ main{flex:1;padding:4px max(16px,env(safe-area-inset-right)) calc(96px + env(saf
 .chip.ac{background:color-mix(in srgb,var(--ac) 14%,transparent);color:var(--ac)}
 .chip.hot{background:var(--warn-soft);color:var(--warn)}
 .term{font-family:var(--font-head);font-weight:900;font-size:26px;line-height:1.3;margin-top:4px}
-.stmt{font-size:18px;line-height:2.05;margin-top:10px}
+.term.qt{font-family:var(--font-body);font-size:15px;font-weight:700;color:var(--sub);line-height:1.4;margin-top:8px}
+.stmt{font-size:19px;line-height:1.9;font-weight:500;margin-top:10px;letter-spacing:.01em}
+.stmt.picking{display:flex;flex-direction:column;gap:8px;line-height:1.6}
+.picking .s{display:flex;gap:10px;align-items:flex-start;padding:10px 12px;border-radius:12px;border:2px solid color-mix(in srgb,var(--warn) 45%,var(--line));background:var(--warn-soft);box-shadow:none;margin:0;transition:transform .08s,border-color .15s}
+.picking .s::before{content:attr(data-n);flex:none;font-size:15px;font-weight:800;color:var(--warn);line-height:1.75}
+.picking .s:active{transform:scale(.98)}
+@media(hover:hover){.picking .s:hover{border-color:var(--warn)}}
 .s{border-radius:5px;padding:2px 1px;transition:background .15s}
-.picking .s{cursor:pointer;background:var(--warn-soft);box-shadow:inset 0 -2px 0 var(--warn);margin:0 1px}
+.picking .s{cursor:pointer}
 .s.picked{background:var(--accent-soft)!important;box-shadow:inset 0 -2px 0 var(--accent)!important}
 .s.wrong{text-decoration:underline;text-decoration-color:var(--ng);text-decoration-thickness:3px;text-underline-offset:6px;color:var(--ng);font-weight:700}
 .ox{display:grid;grid-template-columns:1fr 1fr;gap:10px}
@@ -1057,13 +1063,13 @@ function start(items, title, review){
 }
 function qtop(){ return `<div class="qtop"><button class="xbtn" id="quit" aria-label="終了">×</button><div class="pbar"><i style="width:${Q.pos/Q.queue.length*100}%"></i></div><span class="qcount">${Q.pos+1}/${Q.queue.length}</span></div>`; }
 function renderQ(){ window.scrollTo({top:0}); const x = Q.queue[Q.pos]; if (x.kind === "tf") loadAns(x.card); const nx = Q.queue[Q.pos + 1]; if (nx && nx.kind === "tf") setTimeout(() => loadAns(nx.card), 400); (x.kind === "tf" ? renderTF : renderCF)(x); $("#quit").onclick = finish; }
-function stmtHTML(v, o={}){ return v.segments.map((s,i)=>`<span class="s ${o.reveal && i===v.wrong?"wrong":""} ${o.picked===i?"picked":""}" data-i="${i}">${esc(s)}</span>`).join(""); }
+function stmtHTML(v, o={}){ return v.segments.map((s,i)=>`<span class="s ${o.reveal && i===v.wrong?"wrong":""} ${o.picked===i?"picked":""}" data-i="${i}" data-n="${"①②③④⑤⑥⑦⑧⑨"[i] || i+1}">${esc(s)}</span>`).join(""); }
 function renderTF(x){
   const c = x.card, v = x.v, a = AREA_OF[c.field] || AREAS[0];
   $("#app").innerHTML = `${qtop()}
     <div class="card">
       <div class="chips"><span class="chip ac" style="--ac:${a.ac}">${esc(c.field)}</span>${c.level?`<span class="chip ${c.level==="S"||c.level==="A"?"hot":""}">頻出度 ${c.level}${c.frequency?`・${c.frequency}回`:""}</span>`:""}${S_().high ? `<span class="chip" style="background:var(--accent-soft);color:var(--accent)">ハイレベル</span>` : ""}${x._rv?`<span class="chip hot">復習を差し込み</span>`:rec(x.key)&&rec(x.key).last!=="ok"?`<span class="chip">復習</span>`:""}</div>
-      ${cardHidesTerm(c) ? `<div class="vp" style="margin-top:6px">テーマ</div><div class="term" id="qterm">${esc(c.theme || c.field)}</div>` : `<div class="term">${esc(c.term)}</div>`}
+      ${cardHidesTerm(c) ? `<div class="vp" style="margin-top:6px">テーマ</div><div class="term qt" id="qterm">${esc(c.theme || c.field)}</div>` : `<div class="term qt">${esc(c.term)}</div>`}
       <div class="stmt" id="stmt">${stmtHTML(v)}</div>
     </div>
     <div id="act" class="ox"><button class="o" id="bo">○<small>正しい</small></button><button class="x" id="bx">×<small>誤り</small></button></div>
@@ -1073,7 +1079,7 @@ function renderTF(x){
   $("#bx").onclick = () => {
     if (!S_().locate) { judgeTF(v.wrong >= 0 ? v.wrong : 0); return; }
     $("#stmt").classList.add("picking");
-    $("#act").className = ""; $("#act").innerHTML = `<div class="hint">間違っている部分をタップ<button id="undo">戻る</button></div>`;
+    $("#act").className = ""; $("#act").innerHTML = `<div class="hint">間違っている部分を①〜${"①②③④⑤⑥⑦⑧⑨"[v.segments.length-1] || v.segments.length}から選んでタップ<button id="undo">戻る</button></div>`;
     $("#undo").onclick = () => renderTF(x);
     $("#stmt").onclick = e => { const s = e.target.closest(".s"); if (s) judgeTF(+s.dataset.i); };
   };
